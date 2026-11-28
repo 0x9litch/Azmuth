@@ -4,14 +4,14 @@
   "resolution_seconds": null,
   "samples": [
     {
-      "ts": "2026-11-25T23:16:54Z",
-      "cpu": 24.0,
-      "mem_percent": 5.8,
+      "ts": "2026-11-26T18:05:37Z",
+      "cpu": 17.0,
+      "mem_percent": 5.7,
       "disk_percent": 29.0,
-      "load1": 0.4,
-      "load5": 0.3,
+      "load1": 0.7,
+      "load5": 0.2,
       "load15": 0.1,
-      "mem_used": 489340928,
+      "mem_used": 483237888,
       "mem_total": 8413396992
     }
   ]

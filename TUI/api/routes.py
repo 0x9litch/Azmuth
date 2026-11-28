@@ -248,11 +248,16 @@ class Routes:
             if q and q not in e["message"].casefold():
                 continue
             out.append(e)
-        out = out[-limit:]
+        # Live tail (?since=): the OLDEST `limit` newer lines, so a client that
+        # passes back the last epoch never skips lines; "more" says call again.
+        # Without since: the newest `limit` lines (initial page).
+        more = len(out) > limit
+        out = out[:limit] if since else out[-limit:]
         return _ok({
             "server": name,
             "journal_access": data.journal_access if data else None,
             "count": len(out),
+            "more": more,
             # pass the last 'epoch' back as ?since= to get only newer lines
             "entries": [
                 {

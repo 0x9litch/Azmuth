@@ -24,15 +24,15 @@
       "command": "journalctl -k --since -2h | grep -iA20 'invoked oom-killer'"
     }
   ],
-  "first_seen": "2026-11-25T23:16:54Z",
-  "last_seen": "2026-11-25T23:16:54Z",
+  "first_seen": "2026-11-26T18:05:36Z",
+  "last_seen": "2026-11-26T18:05:36Z",
   "event_count": 1,
   "recurring": 0,
   "previous_id": null,
   "cleared": false,
   "evidence": [
     {
-      "ts": "2026-11-25T23:16:54Z",
+      "ts": "2026-11-26T18:05:36Z",
       "source": "kernel",
       "unit": "",
       "role": "cause",

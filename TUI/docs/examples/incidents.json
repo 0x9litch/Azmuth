@@ -1,5 +1,5 @@
 {
-  "now": 1795648614.5510228,
+  "now": 1795716337.4249852,
   "incidents": [
     {
       "id": "INC-0002",
@@ -11,9 +11,9 @@
       "title": "broken.service failed",
       "root_cause": "broken.service is in the failed state.",
       "confidence": "low",
-      "created_at": "2026-11-25T23:16:54Z",
-      "first_seen": "2026-11-25T23:16:54Z",
-      "last_seen": "2026-11-25T23:16:54Z",
+      "created_at": "2026-11-26T18:05:37Z",
+      "first_seen": "2026-11-26T18:05:37Z",
+      "last_seen": "2026-11-26T18:05:37Z",
       "event_count": 1,
       "recurring": 0
     },
@@ -27,9 +27,9 @@
       "title": "OOM killer terminated java",
       "root_cause": "Memory exhaustion: the kernel's OOM killer terminated java (pid 1234).",
       "confidence": "high",
-      "created_at": "2026-11-25T23:16:54Z",
-      "first_seen": "2026-11-25T23:16:54Z",
-      "last_seen": "2026-11-25T23:16:54Z",
+      "created_at": "2026-11-26T18:05:37Z",
+      "first_seen": "2026-11-26T18:05:36Z",
+      "last_seen": "2026-11-26T18:05:36Z",
       "event_count": 1,
       "recurring": 0
     }

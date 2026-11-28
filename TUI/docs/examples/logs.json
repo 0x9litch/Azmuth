@@ -2,10 +2,11 @@
   "server": "web-srv",
   "journal_access": "full",
   "count": 2,
+  "more": false,
   "entries": [
     {
-      "ts": "2026-11-25T23:16:54Z",
-      "epoch": 1795648614.0,
+      "ts": "2026-11-26T18:05:36Z",
+      "epoch": 1795716336.0,
       "level": "ERROR",
       "source": "kernel",
       "unit": "",
@@ -13,8 +14,8 @@
       "message": "Out of memory: Killed process 1234 (java)"
     },
     {
-      "ts": "2026-11-25T23:16:54Z",
-      "epoch": 1795648614.0,
+      "ts": "2026-11-26T18:05:36Z",
+      "epoch": 1795716336.0,
       "level": "ERROR",
       "source": "app",
       "unit": "",

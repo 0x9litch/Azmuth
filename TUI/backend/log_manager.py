@@ -128,6 +128,11 @@ def parse_journal_json(stdout):
 
 
 class LogManager(BaseManager):
+
+    def __init__(self, ctx):
+        super().__init__(ctx)
+        self._plus_lines = {}  # server -> supports `journalctl -n +N`
+
     async def recent(self, name, lines=300):
         """
         Return the last *lines* journal entries, oldest first.
@@ -156,30 +161,55 @@ class LogManager(BaseManager):
 
         return parse_journal_json(res.stdout)
 
-    async def fetch_new(self, name, cursor=None, since_minutes=60, limit=3000):
+    async def fetch_new(self, name, cursor=None, since_minutes=60, limit=3000, after_epoch=None):
         """
         Incremental collection: entries after *cursor* (or the last
         *since_minutes* on the first call). Returns (entries, last_cursor).
         Only new lines travel over SSH each time.
+
+        - After a cursor we take the OLDEST *limit* lines (`-n +N`), so a log
+          storm is caught up over the next fetches instead of skipping the
+          lines in the middle (plain `-n N` keeps the NEWEST N).
+        - If the cursor no longer exists (journal vacuumed/rotated), resume
+          from *after_epoch* (the newest line we already have) instead of
+          failing on every fetch forever.
         """
         self.ctx.require(name)
         limit = max(1, min(int(limit), MAX_LOG_LINES))
 
         if cursor:
-            where = f"--after-cursor={shlex.quote(cursor)}"
+            res = await self._journal(name, f"--after-cursor={shlex.quote(cursor)}", limit, oldest_first=True)
+            if res.exit_code != 0 and "seek to cursor" in (res.stderr or "").lower():
+                cursor = None  # lost: fall through to a time-based resume
+            elif res.exit_code == 0:
+                return self._result(res, cursor, None)
+            else:
+                raise BackendError(f"journalctl failed: {res.stderr.strip() or res.exit_code}")
+
+        if after_epoch:
+            where = f"--since=@{int(after_epoch)}"
+            res = await self._journal(name, where, limit, oldest_first=True)
         else:
             where = f"--since={shlex.quote(f'-{int(since_minutes)}min')}"
-
-        res = await self.ctx.run(
-            name,
-            f"journalctl --no-pager --output=json {where} -n {limit}",
-            timeout=30,
-        )
-
+            res = await self._journal(name, where, limit, oldest_first=False)  # first fetch: newest lines
         if res.exit_code != 0:
             raise BackendError(f"journalctl failed: {res.stderr.strip() or res.exit_code}")
+        return self._result(res, cursor, after_epoch)
 
+    async def _journal(self, name, where, limit, oldest_first):
+        lines = f"+{limit}" if oldest_first and self._plus_lines.get(name, True) else str(limit)
+        res = await self.ctx.run(name, f"journalctl --no-pager --output=json {where} -n {lines}", timeout=30)
+        if res.exit_code != 0 and lines.startswith("+") and "seek to cursor" not in (res.stderr or "").lower():
+            # systemd older than ~254 does not know "-n +N": remember and retry
+            self._plus_lines[name] = False
+            res = await self.ctx.run(name, f"journalctl --no-pager --output=json {where} -n {limit}", timeout=30)
+        return res
+
+    @staticmethod
+    def _result(res, cursor, after_epoch):
         entries = parse_journal_json(res.stdout)
+        if after_epoch:  # --since=@N is whole seconds: drop what we already have
+            entries = [e for e in entries if (e.get("epoch") or 0) > after_epoch]
         last_cursor = next((e["cursor"] for e in reversed(entries) if e.get("cursor")), cursor)
         return entries, last_cursor
 

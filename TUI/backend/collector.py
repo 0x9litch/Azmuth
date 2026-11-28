@@ -186,7 +186,11 @@ class Collector:
         """Collect *kind* right now and wait for the result."""
         data = self.server(name)
         deadline = time.monotonic() + timeout
-        while kind in data.running and time.monotonic() < deadline:
+        while kind in data.running:
+            if time.monotonic() >= deadline:
+                # never run the same kind twice at once (logs would be fetched
+                # twice from the same cursor and duplicated)
+                raise RuntimeError(f"{kind} collection is still running, try again")
             await asyncio.sleep(0.05)
         await self._collect(name, kind)
         if kind in data.errors:
@@ -307,7 +311,8 @@ class Collector:
                 if data.journal_access is None:
                     data.journal_access = await backend.logs.journal_access(name)
                 entries, cursor = await backend.logs.fetch_new(
-                    name, data.logs_cursor, since_minutes=FIRST_LOG_WINDOW_MINUTES
+                    name, data.logs_cursor, since_minutes=FIRST_LOG_WINDOW_MINUTES,
+                    after_epoch=data.logs[-1].get("epoch") if data.logs else None,
                 )
                 data.logs.extend(entries)
                 data.logs_cursor = cursor

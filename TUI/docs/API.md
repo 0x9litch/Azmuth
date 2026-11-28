@@ -137,13 +137,16 @@ the database (kept 7 days). History starts when the server was first connected.
 
 ### `GET /servers/{name}/logs`
 ```json
-{ "server": "web-srv", "journal_access": "full", "count": 1,
+{ "server": "web-srv", "journal_access": "full", "count": 1, "more": false,
   "entries": [ { "ts": "2026-11-24T23:14:20Z", "epoch": 1795562060.0, "level": "ERROR",
                  "source": "kernel", "unit": "", "pid": null,
                  "message": "Out of memory: Killed process 1234 (java)" } ] }
 ```
 **Live tail:** remember the last `epoch` and call again with `?since=<epoch>`
-to receive only newer lines. `journal_access: "limited"` means the SSH user
+to receive only newer lines. With `since`, the **oldest** `limit` newer lines
+are returned; if `"more": true`, call again right away with the new last
+`epoch` until it is `false` — nothing is skipped during a log burst.
+Without `since` you get the newest `limit` lines (first page). `journal_access: "limited"` means the SSH user
 is not in `systemd-journal`/`adm`, so system logs are missing.
 
 ### `GET /incidents/{id}`

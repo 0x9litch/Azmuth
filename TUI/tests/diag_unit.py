@@ -243,6 +243,59 @@ line = '{"__REALTIME_TIMESTAMP":"1700000000000000","PRIORITY":"3","SYSLOG_IDENTI
 e = parse_journal_json(line)[0]
 check("journal escape sequences neutralised", "\x1b" not in e["message"] + e["source"] and "\x9b" not in e["message"] and "^[" in e["message"], e)
 
+# journal fetching: storm catch-up, lost cursor, old systemd
+import asyncio, json as _json
+from types import SimpleNamespace
+from TUI.backend.log_manager import LogManager
+
+def jline(epoch, cursor, msg):
+    return _json.dumps({"__REALTIME_TIMESTAMP": str(int(epoch * 1e6)), "__CURSOR": cursor,
+                        "PRIORITY": "6", "SYSLOG_IDENTIFIER": "app", "MESSAGE": msg})
+
+class FakeCtx:
+    def __init__(self, handler):
+        self.handler, self.cmds = handler, []
+    def require(self, name): pass
+    async def run(self, name, cmd, timeout=None):
+        self.cmds.append(cmd)
+        code, out, err = self.handler(cmd)
+        return SimpleNamespace(exit_code=code, stdout=out, stderr=err)
+
+def fetch(handler, **kw):
+    ctx = FakeCtx(handler)
+    lm = LogManager(ctx)
+    res = asyncio.run(lm.fetch_new("s", **kw))
+    return res, ctx.cmds, lm
+
+(entries, cur), cmds, _ = fetch(lambda c: (0, jline(NOW, "c9", "x"), ""), cursor="c1")
+check("after a cursor: OLDEST lines first (-n +N), no gap in a storm", "--after-cursor=c1" in cmds[0] and "-n +3000" in cmds[0] and cur == "c9", cmds)
+
+(entries, cur), cmds, _ = fetch(lambda c: (0, "", ""), cursor=None)
+check("first fetch: newest lines of the last hour", "--since=-60min" in cmds[0] and "-n 3000" in cmds[0] and "+3000" not in cmds[0], cmds)
+
+def lost(cmd):
+    if "--after-cursor" in cmd:
+        return 1, "", "Failed to seek to cursor: Invalid argument"
+    return 0, "\n".join([jline(NOW - 5, "a", "old dup"), jline(NOW - 1, "b", "new 1"), jline(NOW, "c", "new 2")]), ""
+(entries, cur), cmds, _ = fetch(lost, cursor="gone", after_epoch=NOW - 5)
+check("lost cursor -> resume from the newest line we have, no duplicates",
+      len(cmds) == 2 and f"--since=@{int(NOW - 5)}" in cmds[1] and [e["message"] for e in entries] == ["new 1", "new 2"] and cur == "c", (cmds, entries))
+
+def old_systemd(cmd):
+    if "-n +" in cmd:
+        return 1, "", "Failed to parse lines '+3000'"
+    return 0, jline(NOW, "z", "ok"), ""
+(entries, cur), cmds, lm = fetch(old_systemd, cursor="c1")
+check("old systemd without -n +N -> retried with -n N and remembered", len(cmds) == 2 and "-n 3000" in cmds[1] and lm._plus_lines["s"] is False and cur == "z", cmds)
+
+def broken(cmd):
+    return 1, "", "Permission denied"
+try:
+    fetch(broken, cursor=None); raised = False
+except Exception:
+    raised = True
+check("other journalctl errors are reported, not swallowed", raised)
+
 # secrets never reach the database file
 logs = [ev(50, "myapp", "connect failed: password=Hunter2Secret token=tok_ABCDEF123", unit="leaky.service", prio=3),
         ev(49, "systemd", "leaky.service: Failed with result 'exit-code'.", unit="leaky.service", prio=4)]

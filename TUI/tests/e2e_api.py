@@ -113,6 +113,8 @@ async def main():
             last = d["entries"][-1]["epoch"]
             s, d, _ = await get(f"/servers/web-srv/logs?since={last}")
             check("/logs?since=<last epoch> -> only newer", d["count"] == 0, d)
+            s, d, _ = await get("/servers/web-srv/logs?since=1&limit=2")
+            check("/logs live tail pages from the OLDEST newer line + 'more'", d["count"] == 2 and d["more"] is True and d["entries"][0]["message"].startswith("Started"), d)
             s, d, _ = await get("/alerts", save="alerts.json")
             check("/alerts", s == 200 and any(a["title"] == "broken.service failed" for a in d["alerts"]), d)
             s, d, _ = await get("/incidents", save="incidents.json")
