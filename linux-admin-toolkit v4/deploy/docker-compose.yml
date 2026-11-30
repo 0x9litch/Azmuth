@@ -1,0 +1,27 @@
+# Run from the deploy/ folder:   cp .env.example .env   (edit it)   then   docker compose up -d --build
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Supabase: ${DB_CONNECTION}
+    expose:
+      - "8080"          # only reachable from caddy, not from the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+
+volumes:
+  caddy_data:

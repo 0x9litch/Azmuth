@@ -1,0 +1,7 @@
+# SITE_ADDRESS comes from .env
+#   - a domain (monitor.example.com)  -> Caddy gets a free HTTPS certificate automatically
+#   - ":80"                           -> plain HTTP (testing only, tokens/keys are NOT encrypted)
+{$SITE_ADDRESS} {
+	# WebSocket (SignalR) works through reverse_proxy with no extra config
+	reverse_proxy api:8080
+}

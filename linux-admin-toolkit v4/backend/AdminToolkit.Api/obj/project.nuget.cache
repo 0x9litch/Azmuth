@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "bsP/4s2FrTU=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\mar80\\Downloads\\linux-admin-toolkit v4\\backend\\AdminToolkit.Api\\AdminToolkit.Api.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\mar80\\.nuget\\packages\\dapper\\2.1.35\\dapper.2.1.35.nupkg.sha512",
+    "C:\\Users\\mar80\\.nuget\\packages\\npgsql\\8.0.3\\npgsql.8.0.3.nupkg.sha512"
+  ],
+  "logs": []
+}

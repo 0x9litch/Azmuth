@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux Admin Toolkit</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Login -->
+<section id="login" class="login hidden">
+  <form id="loginForm" class="card login-card">
+    <h1>Linux Admin Toolkit</h1>
+    <p class="muted">Sign in to monitor your servers</p>
+    <label>Email <input id="email" type="email" required autocomplete="username"></label>
+    <label>Password <input id="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p id="loginError" class="error"></p>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand">⚙ Admin Toolkit</div>
+    <nav id="nav">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="processes">Processes</button>
+      <button data-tab="network">Network</button>
+      <button data-tab="incidents">Incidents <span id="incBadge" class="badge hidden">0</span></button>
+      <button data-tab="logs">Logs</button>
+      <button data-tab="alerts">Alerts <span id="alertBadge" class="badge hidden">0</span></button>
+      <button data-tab="servers">Servers</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div id="userEmail" class="muted small"></div>
+      <button id="logout" class="btn small">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="server-pick">
+        <label class="muted small">Server</label>
+        <select id="serverSelect"></select>
+        <span id="serverStatus" class="pill offline">offline</span>
+      </div>
+      <div id="liveState" class="muted small">connecting…</div>
+    </header>
+
+    <div id="empty" class="card hidden">
+      <h2>No servers yet</h2>
+      <p class="muted">Open the <b>Servers</b> tab, add a server and run the agent with the key you get.</p>
+    </div>
+
+    <!-- Overview -->
+    <section id="tab-overview" class="tab">
+      <div class="kpis">
+        <div class="card kpi"><div class="muted small">CPU</div><div class="kpi-val" id="kCpu">–</div><div class="bar"><i id="bCpu"></i></div><div class="muted small" id="kCores"></div></div>
+        <div class="card kpi"><div class="muted small">Memory</div><div class="kpi-val" id="kMem">–</div><div class="bar"><i id="bMem"></i></div><div class="muted small" id="kMemTxt"></div></div>
+        <div class="card kpi"><div class="muted small">Disk (fullest)</div><div class="kpi-val" id="kDisk">–</div><div class="bar"><i id="bDisk"></i></div><div class="muted small" id="kDiskTxt"></div></div>
+        <div class="card kpi"><div class="muted small">Network</div><div class="kpi-val sm" id="kNet">–</div><div class="muted small" id="kLoad"></div></div>
+        <div class="card kpi"><div class="muted small">Uptime</div><div class="kpi-val sm" id="kUp">–</div><div class="muted small" id="kHost"></div></div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><h3>CPU &amp; Memory</h3>
+            <select id="range"><option value="15">15 min</option><option value="60" selected>1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option></select>
+          </div>
+          <div class="chart"><canvas id="chUsage"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Network throughput</h3></div>
+          <div class="chart"><canvas id="chNet"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><div class="card-head"><h3>Disks</h3></div><div id="disks"></div></div>
+        <div class="card"><div class="card-head"><h3>Top processes</h3></div>
+          <table><thead><tr><th>PID</th><th>Process</th><th class="r">CPU %</th><th class="r">Memory</th></tr></thead><tbody id="topProcs"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Processes -->
+    <section id="tab-processes" class="tab hidden">
+      <div class="card">
+        <div class="toolbar">
+          <input id="procSearch" placeholder="Search by name or PID…">
+          <select id="procSort"><option value="cpu">Sort: CPU</option><option value="mem">Sort: Memory</option><option value="pid">Sort: PID</option><option value="name">Sort: Name</option></select>
+        </div>
+        <table><thead><tr><th>PID</th><th>Name</th><th>User</th><th>Status</th><th class="r">CPU %</th><th class="r">Memory</th></tr></thead><tbody id="procBody"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Network -->
+    <section id="tab-network" class="tab hidden">
+      <div class="card">
+        <div class="card-head"><h3>Listening ports</h3></div>
+        <div id="ports" class="chips"></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <select id="connState"><option value="">All states</option><option>ESTABLISHED</option><option>LISTEN</option><option>TIME_WAIT</option><option>CLOSE_WAIT</option><option>SYN_SENT</option></select>
+          <span class="muted small" id="connCount"></span>
+        </div>
+        <table><thead><tr><th>Local</th><th>Remote</th><th>State</th><th>PID</th><th>Process</th></tr></thead><tbody id="connBody"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Incidents -->
+    <section id="tab-incidents" class="tab hidden">
+      <div class="kpis inc-kpis">
+        <div class="card kpi"><div class="muted small">Open incidents</div><div class="kpi-val" id="icOpen">–</div></div>
+        <div class="card kpi"><div class="muted small">Critical</div><div class="kpi-val bad" id="icCrit">–</div></div>
+        <div class="card kpi"><div class="muted small">Error</div><div class="kpi-val bad" id="icErr">–</div></div>
+        <div class="card kpi"><div class="muted small">Warning</div><div class="kpi-val warn" id="icWarn">–</div></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <select id="incStatus"><option value="active">Active</option><option value="all">All</option><option value="resolved">Resolved</option></select>
+          <select id="incSeverity"><option value="">Any severity</option><option>critical</option><option>error</option><option>warning</option><option>info</option></select>
+          <label class="small muted"><input type="checkbox" id="incThis"> this server only</label>
+          <span class="muted small" id="incCount"></span>
+        </div>
+        <table><thead><tr><th>Severity</th><th>ID</th><th>Server</th><th>Title</th><th>Category</th><th>Confidence</th><th class="r">Events</th><th>Last seen</th><th>Status</th></tr></thead><tbody id="incBody"></tbody></table>
+        <p class="muted small">Read-only view. Incidents come from Azmuth through the bridge. The commands shown inside an incident are for an administrator to run by hand; the dashboard never runs anything.</p>
+      </div>
+      <div id="incDetail" class="card hidden"></div>
+    </section>
+
+    <!-- Logs -->
+    <section id="tab-logs" class="tab hidden">
+      <div class="card">
+        <div class="toolbar">
+          <select id="logLevel"><option value="WARNING">Warning +</option><option value="INFO">Info +</option><option value="ERROR">Error +</option><option value="CRITICAL">Critical</option></select>
+          <select id="logRange"><option value="15">15 min</option><option value="60" selected>1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option><option value="4320">3 days</option></select>
+          <input id="logSearch" placeholder="Search message…" maxlength="200">
+          <label class="small muted"><input type="checkbox" id="logAll"> all servers</label>
+          <span class="muted small" id="logCount"></span>
+        </div>
+        <div class="logwrap"><table><thead><tr><th>Time</th><th>Level</th><th>Server</th><th>Source</th><th>Message</th></tr></thead><tbody id="logBody"></tbody></table></div>
+        <p class="muted small">Only WARNING and above are sent by default (see <code>log_level</code> in bridge.json). Azmuth redacts secrets before they leave the TUI.</p>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section id="tab-alerts" class="tab hidden">
+      <div class="card">
+        <div class="toolbar">
+          <select id="alertStatus"><option value="open">Open</option><option value="resolved">Resolved</option></select>
+        </div>
+        <table><thead><tr><th>Time</th><th>Server</th><th>Severity</th><th>Message</th><th></th></tr></thead><tbody id="alertBody"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Alert rules</h3></div>
+        <table><thead><tr><th>Metric</th><th>Threshold %</th><th>Duration (s)</th><th>Enabled</th><th></th></tr></thead><tbody id="ruleBody"></tbody></table>
+        <p class="muted small">CPU / Memory fire only if the value stays above the threshold for the whole duration. Disk fires immediately.</p>
+      </div>
+    </section>
+
+    <!-- Servers -->
+    <section id="tab-servers" class="tab hidden">
+      <div class="card">
+        <form id="addServer" class="toolbar">
+          <input id="newServerName" placeholder="New server name (e.g. production-web-1)" maxlength="100" required>
+          <button class="btn primary" type="submit">Add server</button>
+        </form>
+        <table><thead><tr><th>Name</th><th>Host</th><th>OS</th><th>Status</th><th>Last seen</th><th></th></tr></thead><tbody id="serverBody"></tbody></table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal hidden"><div class="card modal-card">
+  <h3>Agent key — copy it now</h3>
+  <p class="muted">This key is shown only once. Run the agent on the server like this:</p>
+  <pre id="modalCmd"></pre>
+  <div class="toolbar"><button id="copyCmd" class="btn">Copy</button><button id="closeModal" class="btn primary">Done</button></div>
+</div></div>
+
+<div id="toasts" class="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Without Docker: install on a Linux VPS with the .NET runtime.
+#   dotnet publish backend/AdminToolkit.Api -c Release -o /opt/admin-toolkit
+#   sudo cp deploy/admin-toolkit-api.service /etc/systemd/system/
+#   echo 'ConnectionStrings__Supabase=Host=...;Password=...' | sudo tee /etc/admin-toolkit.env && sudo chmod 600 /etc/admin-toolkit.env
+#   sudo systemctl enable --now admin-toolkit-api
+[Unit]
+Description=Linux Admin Toolkit API
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/admin-toolkit
+ExecStart=/usr/bin/dotnet /opt/admin-toolkit/AdminToolkit.Api.dll --urls http://127.0.0.1:8080
+EnvironmentFile=/etc/admin-toolkit.env
+Restart=always
+RestartSec=3
+User=www-data
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

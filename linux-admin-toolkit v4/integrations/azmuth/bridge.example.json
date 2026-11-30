@@ -1,0 +1,11 @@
+{
+  "azmuth_url": "http://127.0.0.1:8765",
+  "dashboard_url": "http://localhost:5000",
+  "interval": 5,
+  "max_processes": 150,
+  "bridge_key": "PASTE_Bridge__ApiKey_FROM_THE_BACKEND",
+  "servers": [],
+  "send_logs": true,
+  "log_level": "WARNING",
+  "send_incidents": true
+}
