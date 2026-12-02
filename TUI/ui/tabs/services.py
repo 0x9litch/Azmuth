@@ -7,7 +7,7 @@ from textual.widgets import DataTable, Input, Static
 
 from ..dialogs import ConfirmDialog
 from ..styles.theme import P
-from ..widgets import SearchBar
+from ..widgets import SearchBar, reset_rows, sync_rows
 from .base import CANCELLED, BaseTab
 
 
@@ -56,11 +56,12 @@ class ServicesTab(BaseTab):
 
     def on_server_changed(self):
         self.entries = []
-        self.table.clear()
+        reset_rows(self.table)
         self._summary()
 
     def restyle(self):
         if self.entries:
+            reset_rows(self.table)  # colours are baked into the cells
             self.render_rows()
 
     async def reload(self):
@@ -120,38 +121,22 @@ class ServicesTab(BaseTab):
         )
 
     def render_rows(self):
-        table = self.table
-        prev = None
-        if table.row_count:
-            try:
-                prev = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
-            except Exception:
-                prev = None
-
         rows = self._visible()
-        table.clear()
-
-        for s in rows:
-            table.add_row(
+        sync_rows(self.table, [
+            (s["name"], [
                 Text(s["name"]),
                 Text(s["load"]),
                 Text(s["active"], style=_active_style(s["active"])),
                 Text(s["sub"]),
                 Text(s["description"]),
-                key=s["name"],
-            )
-
-        if prev is not None:
-            try:
-                table.move_cursor(row=table.get_row_index(prev))
-            except Exception:
-                pass
-
+            ])
+            for s in rows
+        ])
         self._summary(len(rows))
 
     def on_input_changed(self, ev: Input.Changed):
         if ev.input.id == "services-search":
-            self.render_rows()
+            self.debounce("search", self.render_rows)
 
     def on_search_bar_closed(self, ev):
         self.table.focus()

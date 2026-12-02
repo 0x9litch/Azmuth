@@ -1,27 +1,27 @@
 {
   "server": "web-srv",
   "metrics": {
-    "collected_at": "2026-11-26T18:05:37Z",
-    "cpu_percent": 17.0,
+    "collected_at": "2026-12-02T22:31:25Z",
+    "cpu_percent": 9.0,
     "memory": {
-      "percent": 5.7,
-      "used_bytes": 483237888,
-      "total_bytes": 8413396992
+      "percent": 5.9,
+      "used_bytes": 492335104,
+      "total_bytes": 8413310976
     },
     "disk_root": {
       "percent": 29.0,
-      "used_bytes": 12867395584,
+      "used_bytes": 12876201984,
       "total_bytes": 270553174016
     },
     "load": [
-      0.65,
-      0.24,
-      0.09
+      0.29,
+      0.16,
+      0.06
     ],
     "cpus": 2,
-    "uptime_seconds": 251,
+    "uptime_seconds": 803,
     "hostname": "vm",
     "os": "Ubuntu 24.04.5 LTS",
-    "kernel": "6.18.44-fc-v880"
+    "kernel": "6.18.44-fc-v1098"
   }
 }

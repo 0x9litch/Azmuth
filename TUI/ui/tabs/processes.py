@@ -20,7 +20,7 @@ from textual.widgets import DataTable, Input, Static
 from ..dialogs import ConfirmDialog
 from ..formatting import fmt_bytes
 from ..styles.theme import P
-from ..widgets import SearchBar
+from ..widgets import SearchBar, reset_rows, sync_rows
 from .base import CANCELLED, BaseTab
 
 SORTS = (("cpu", "CPU%"), ("mem", "MEM%"), ("rss", "RSS"), ("elapsed", "TIME"), ("pid", "PID"))
@@ -85,10 +85,11 @@ class ProcessesTab(BaseTab):
     # ------------------------------------------------------------------
     def on_server_changed(self):
         self.entries = []
-        self.table.clear()
+        reset_rows(self.table)
         self._summary(0)
 
     def restyle(self):
+        reset_rows(self.table)  # colours are baked into the cells
         self.render_rows()
 
     async def reload(self):
@@ -135,14 +136,12 @@ class ProcessesTab(BaseTab):
         )
 
     def render_rows(self):
-        table = self.table
-        prev = self._selected_key()
         rows = self._visible()[:MAX_ROWS]
-        table.clear()
+        cells = []
         for p in rows:
             hot = p["cpu"] >= 50 or p["mem"] >= 30
             style = P.dim if p["kernel_thread"] else (f"bold {P.warning}" if hot else "")
-            table.add_row(
+            cells.append((str(p["pid"]), [
                 Text(str(p["pid"]), style=style),
                 Text(p["user"][:16]),
                 Text(f"{p['cpu']:.1f}", style=style),
@@ -151,13 +150,9 @@ class ProcessesTab(BaseTab):
                 Text(fmt_elapsed(p["elapsed"])),
                 Text(p["stat"]),
                 Text(p["command"][:200], style=style),
-                key=str(p["pid"]),
-            )
-        if prev is not None:
-            try:
-                table.move_cursor(row=table.get_row_index(prev), animate=False)
-            except Exception:
-                pass
+            ]))
+        # only changed cells are touched; the cursor stays on the same PID
+        sync_rows(self.table, cells)
         self._summary(len(rows))
 
     def _selected_key(self):
@@ -177,7 +172,7 @@ class ProcessesTab(BaseTab):
     # ------------------------------------------------------------------
     def on_input_changed(self, ev: Input.Changed):
         if ev.input.id == "proc-search":
-            self.render_rows()
+            self.debounce("search", self.render_rows)
 
     def on_search_bar_closed(self, ev):
         self.table.focus()

@@ -296,6 +296,10 @@ except Exception:
     raised = True
 check("other journalctl errors are reported, not swallowed", raised)
 
+# every collected kind has its method (adding a kind = INTERVALS entry + method)
+from TUI.backend.collector import Collector, INTERVALS
+check("collector: every kind in INTERVALS has _collect_<kind>", all(hasattr(Collector, f"_collect_{k}") for k in INTERVALS))
+
 # secrets never reach the database file
 logs = [ev(50, "myapp", "connect failed: password=Hunter2Secret token=tok_ABCDEF123", unit="leaky.service", prio=3),
         ev(49, "systemd", "leaky.service: Failed with result 'exit-code'.", unit="leaky.service", prio=4)]

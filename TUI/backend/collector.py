@@ -20,6 +20,8 @@ import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
+# How often each kind is collected (seconds). Every key needs a matching
+# Collector._collect_<kind>() method.
 INTERVALS = {
     "metrics": 5,
     "processes": 5,
@@ -278,50 +280,13 @@ class Collector:
         data = self.server(name)
         data.running.add(kind)
         data.last_run[kind] = time.monotonic()
-        backend = self.backend
 
         try:
-            if not backend.is_connected(name):
+            if not self.backend.is_connected(name):
                 return
 
-            if kind == "metrics":
-                snap = await backend.monitoring.snapshot(name)
-                errors = snap.pop("errors", [])
-                previous = data.metrics or {}
-                # keep the last good value of a metric that failed this time
-                data.metrics = {k: snap[k] if snap.get(k) is not None else previous.get(k) for k in snap}
-                sample = _sample(data.metrics, time.time())
-                data.history.append(sample)
-                self._persist(name, data, sample)
-                if errors:
-                    raise RuntimeError("; ".join(errors))
-
-            elif kind == "processes":
-                data.processes = await backend.processes.list(name)
-                if data.processes:
-                    # start = server_now - elapsed, so start + elapsed = server_now
-                    server_now = max(p["start"] + p["elapsed"] for p in data.processes)
-                    offset = server_now - time.time()
-                    data.clock_offset = offset if abs(offset) >= 5 else 0.0  # ignore jitter
-
-            elif kind == "services":
-                data.services = await backend.services.list(name)
-
-            elif kind == "logs":
-                if data.journal_access is None:
-                    data.journal_access = await backend.logs.journal_access(name)
-                entries, cursor = await backend.logs.fetch_new(
-                    name, data.logs_cursor, since_minutes=FIRST_LOG_WINDOW_MINUTES,
-                    after_epoch=data.logs[-1].get("epoch") if data.logs else None,
-                )
-                data.logs.extend(entries)
-                data.logs_cursor = cursor
-
-            elif kind == "updates":
-                data.updates = await backend.monitoring.updates_info(name)
-
-            elif kind == "analyze":
-                await backend.diagnostics.analyze_and_store(name)
+            # one method per kind: _collect_metrics, _collect_logs, …
+            await getattr(self, f"_collect_{kind}")(name, data)
 
             data.collected_at[kind] = time.time()
             data.errors.pop(kind, None)
@@ -336,6 +301,50 @@ class Collector:
             data.running.discard(kind)
 
         self._emit(name, kind)
+
+    # ------------------------------------------------------------------
+    # one method per data kind. To add a kind: an entry in INTERVALS and a
+    # method named _collect_<kind>(name, data) that fills ServerData.
+    # ------------------------------------------------------------------
+    async def _collect_metrics(self, name, data):
+        snap = await self.backend.monitoring.snapshot(name)
+        errors = snap.pop("errors", [])
+        previous = data.metrics or {}
+        # keep the last good value of a metric that failed this time
+        data.metrics = {k: snap[k] if snap.get(k) is not None else previous.get(k) for k in snap}
+        sample = _sample(data.metrics, time.time())
+        data.history.append(sample)
+        self._persist(name, data, sample)
+        if errors:
+            raise RuntimeError("; ".join(errors))
+
+    async def _collect_processes(self, name, data):
+        data.processes = await self.backend.processes.list(name)
+        if data.processes:
+            # start = server_now - elapsed, so start + elapsed = server_now
+            server_now = max(p["start"] + p["elapsed"] for p in data.processes)
+            offset = server_now - time.time()
+            data.clock_offset = offset if abs(offset) >= 5 else 0.0  # ignore jitter
+
+    async def _collect_services(self, name, data):
+        data.services = await self.backend.services.list(name)
+
+    async def _collect_logs(self, name, data):
+        logs = self.backend.logs
+        if data.journal_access is None:
+            data.journal_access = await logs.journal_access(name)
+        entries, cursor = await logs.fetch_new(
+            name, data.logs_cursor, since_minutes=FIRST_LOG_WINDOW_MINUTES,
+            after_epoch=data.logs[-1].get("epoch") if data.logs else None,
+        )
+        data.logs.extend(entries)
+        data.logs_cursor = cursor
+
+    async def _collect_updates(self, name, data):
+        data.updates = await self.backend.monitoring.updates_info(name)
+
+    async def _collect_analyze(self, name, data):
+        await self.backend.diagnostics.analyze_and_store(name)
 
     async def _ping(self):
         if self._ping_running:  # a slow round is still going: don't stack them

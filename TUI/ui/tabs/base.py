@@ -65,6 +65,14 @@ class BaseTab(Vertical):
     def restyle(self):
         """Re-render from cached data after a theme change (no network)."""
 
+    def debounce(self, name, callback, delay=0.15):
+        """Run *callback* once, *delay* seconds after the LAST call with this name
+        (e.g. filter a table when typing pauses instead of after every letter)."""
+        timers = self.__dict__.setdefault("_debounce_timers", {})
+        if timers.get(name) is not None:
+            timers[name].stop()
+        timers[name] = self.set_timer(delay, callback)
+
     def owns_focus(self):
         focused = self.app.focused
         return focused is not None and self in focused.ancestors_with_self

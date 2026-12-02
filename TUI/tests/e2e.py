@@ -286,17 +286,15 @@ async def main():
         await backend.collector.refresh_now("srv1", "logs")  # --after-cursor: nothing new
         assert len(logtab.entries) == 4, "duplicated journal lines"
         await pilot.press("l", "l")  # level >= ERROR
-        await pilot.pause()
-        assert logtab._shown == 2, logtab._shown
+        drawn = lambda n: (lambda: not logtab._drawing and logtab._shown == n)
+        await wait_for(pilot, drawn(2), msg="level filter redraw")
         await pilot.press("slash")
         await type_text(pilot, "memory")
         await pilot.press("enter")
-        await pilot.pause()
-        assert logtab._shown == 1, logtab._shown
+        await wait_for(pilot, drawn(1), msg="search redraw (debounced)")
         await pilot.press("escape")
         await pilot.press("z")
-        await pilot.pause()
-        assert logtab._shown == 4
+        await wait_for(pilot, drawn(4), msg="reset filters redraw")
         print("✓ logs: levels, >= filter, search, reset, no duplicates on refetch")
 
         # ---------- incidents

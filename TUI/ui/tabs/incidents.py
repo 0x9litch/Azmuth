@@ -19,7 +19,7 @@ from textual.widgets import DataTable, Input, Static
 
 from ...diagnostics import Severity
 from ..styles.theme import P
-from ..widgets import SearchBar
+from ..widgets import SearchBar, reset_rows, sync_rows
 from .base import BaseTab
 
 STATUS_FILTERS = ("active", "open", "investigating", "resolved", "all")
@@ -113,6 +113,7 @@ class IncidentsTab(BaseTab):
         self.render_rows()
 
     def restyle(self):
+        reset_rows(self.table)  # colours are baked into the cells
         self.render_rows()
 
     def on_server_changed(self):
@@ -147,14 +148,12 @@ class IncidentsTab(BaseTab):
         return rows
 
     def render_rows(self):
-        prev = self._selected_id()
         self.rows = self._load()
-        table = self.table
-        table.clear()
+        cells = []
         for r in self.rows:
             color = P.severity(r["severity_label"])
             dim = r["status"] == "resolved"
-            table.add_row(
+            cells.append((r["id"], [
                 Text(r["id"], style=P.dim if dim else "bold"),
                 Text(r["severity_label"], style=P.dim if dim else f"bold {color}"),
                 _status_text(r),
@@ -164,13 +163,8 @@ class IncidentsTab(BaseTab):
                 Text(_short_ts(r["last_seen"])),
                 Text(str(r["event_count"])),
                 Text(r["confidence"], style=P.accent if r["confidence"] == "high" else P.dim),
-                key=r["id"],
-            )
-        if prev:
-            try:
-                table.move_cursor(row=table.get_row_index(prev), animate=False)
-            except Exception:
-                pass
+            ]))
+        sync_rows(self.table, cells)
         self._summary()
 
     def _summary(self):
@@ -203,7 +197,7 @@ class IncidentsTab(BaseTab):
     # ------------------------------------------------------------------
     def on_input_changed(self, ev: Input.Changed):
         if ev.input.id == "inc-search":
-            self.render_rows()
+            self.debounce("search", self.render_rows)
 
     def on_search_bar_closed(self, ev):
         self.table.focus()

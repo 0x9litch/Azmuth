@@ -9,11 +9,11 @@
       "active_incidents": 0,
       "worst_severity": null,
       "last_collected": {
-        "services": "2026-11-26T18:05:36Z",
-        "processes": "2026-11-26T18:05:36Z",
-        "updates": "2026-11-26T18:05:36Z",
-        "logs": "2026-11-26T18:05:36Z",
-        "metrics": "2026-11-26T18:05:37Z"
+        "services": "2026-12-02T22:31:25Z",
+        "processes": "2026-12-02T22:31:25Z",
+        "updates": "2026-12-02T22:31:25Z",
+        "logs": "2026-12-02T22:31:25Z",
+        "metrics": "2026-12-02T22:31:25Z"
       },
       "collection_errors": {}
     },
@@ -26,11 +26,11 @@
       "active_incidents": 2,
       "worst_severity": "error",
       "last_collected": {
-        "services": "2026-11-26T18:05:37Z",
-        "processes": "2026-11-26T18:05:37Z",
-        "updates": "2026-11-26T18:05:36Z",
-        "logs": "2026-11-26T18:05:37Z",
-        "metrics": "2026-11-26T18:05:37Z"
+        "services": "2026-12-02T22:31:25Z",
+        "processes": "2026-12-02T22:31:25Z",
+        "updates": "2026-12-02T22:31:25Z",
+        "logs": "2026-12-02T22:31:25Z",
+        "metrics": "2026-12-02T22:31:25Z"
       },
       "collection_errors": {}
     }

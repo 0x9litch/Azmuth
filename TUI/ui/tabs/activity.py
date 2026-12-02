@@ -6,7 +6,7 @@ from textual.binding import Binding
 from textual.widgets import DataTable, Input, Static
 
 from ..styles.theme import P
-from ..widgets import SearchBar
+from ..widgets import SearchBar, reset_rows, sync_rows
 from .base import BaseTab
 
 STATUS_FILTERS = ("ALL", "success", "failed", "pending", "rejected")
@@ -53,6 +53,7 @@ class ActivityTab(BaseTab):
         self.refresh_records()
 
     def restyle(self):
+        reset_rows(self.table)  # colours are baked into the cells
         self.render_rows()
 
     def refresh_records(self):
@@ -66,25 +67,23 @@ class ActivityTab(BaseTab):
 
     def render_rows(self):
         q = self.search.query_text
-        table = self.table
-        table.clear()
-        shown = 0
-
+        cells = []
         for r in self.records:
             if self.status_filter != "ALL" and r["status"] != self.status_filter:
                 continue
             haystack = f"{r['server_name'] or ''} {r['action']} {r['details'] or ''}".casefold()
             if q and q not in haystack:
                 continue
-            shown += 1
-            table.add_row(
+            cells.append((str(r["id"]), [
                 Text(r["created_at"]),
                 Text(r["user"]),
                 Text(r["server_name"] or "-"),
                 Text(r["action"]),
                 Text(r["status"], style={"success": P.accent, "pending": P.warning}.get(r["status"], P.error)),
                 Text((r["details"] or "")[:120]),
-            )
+            ]))
+        sync_rows(self.table, cells)
+        shown = len(cells)
 
         filt = []
         if self.status_filter != "ALL":
@@ -98,7 +97,7 @@ class ActivityTab(BaseTab):
 
     def on_input_changed(self, ev: Input.Changed):
         if ev.input.id == "audit-search":
-            self.render_rows()
+            self.debounce("search", self.render_rows)
 
     def on_search_bar_closed(self, ev):
         self.table.focus()
